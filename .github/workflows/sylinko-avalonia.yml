@@ -28,7 +28,7 @@ jobs:
     if: github.repository == 'Sylinko/Avalonia'
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
+      version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
@@ -45,12 +45,6 @@ jobs:
           $version = $release.Project.PropertyGroup.SylinkoPackageVersion
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=nuget/avalonia-fork/$version" >> $env:GITHUB_OUTPUT
-
-      - name: Validate package version
-        id: version
-        uses: Sylinko/nuget-feed/version@v1
-        with:
-          version: ${{ steps.release.outputs.version }}
 
   build:
     needs: identity
