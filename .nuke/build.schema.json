@@ -38,12 +38,15 @@
         "GenerateUnicodeData",
         "OutputApiDiff",
         "Package",
+        "PackSylinkoAvalonia",
+        "PackSylinkoWin32",
         "RunCoreLibsTests",
         "RunHtmlPreviewerTests",
         "RunLeakTests",
         "RunRenderTests",
         "RunTests",
         "RunToolsTests",
+        "RunWin32IntegrationTests",
         "ValidateApiDiff",
         "VerifyXamlCompilation"
       ]

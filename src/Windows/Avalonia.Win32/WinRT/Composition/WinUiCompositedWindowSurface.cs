@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.OpenGL.Egl;
 using Avalonia.Platform;
@@ -14,6 +14,19 @@ namespace Avalonia.Win32.WinRT.Composition
         private readonly WinUiCompositionShared _shared;
         private readonly EglGlPlatformSurface.IEglWindowGlPlatformSurfaceInfo _info;
         private WinUiCompositedWindow? _window;
+
+        // Stable across render-target recreation; also serializes unregistering a renderer.
+        internal object SyncRoot => _shared.SyncRoot;
+
+        internal void SynchronizeCornerClip()
+        {
+            lock (_shared.SyncRoot)
+            {
+                if (_window?.SynchronizeCustomCornerClip() != true)
+                    return;
+                using var commit = _shared.Compositor5.RequestCommitAsync();
+            }
+        }
 
         public WinUiCompositedWindowSurface(WinUiCompositionShared shared, EglGlPlatformSurface.IEglWindowGlPlatformSurfaceInfo info)
         {
@@ -196,6 +209,7 @@ namespace Avalonia.Win32.WinRT.Composition
                 var offset = new PixelPoint(off.X, off.Y);
                 using var texture = MicroComRuntime.CreateProxyFor<IUnknown>(pTexture, true);
 
+                _window.UpdateCustomComposition(sceneInfo.Size, sceneInfo.Scaling);
                 var session = new Session(_surfaceInterop, texture, transaction, _size, offset, scale);
                 transaction = null;
                 return session;

@@ -350,7 +350,7 @@ namespace Avalonia.Win32
 
             if (featureType == typeof(ITextInputMethodImpl))
             {
-                return Imm32InputMethod.Current;
+                return TextInputMethod ?? Imm32InputMethod.Current;
             }
 
             if (featureType == typeof(INativeControlHostImpl))
@@ -1595,6 +1595,14 @@ namespace Avalonia.Win32
 
         private RECT ClientRectToWindowRect(RECT clientRect, WindowStyles? styleOverride = null, WindowStyles? extendedStyleOverride = null)
         {
+            // A custom frame makes the restored window rectangle the client area.
+            // Keep explicit style conversions used by Resize's top correction intact.
+            if (System.Threading.Volatile.Read(ref _customCornerRadiusConfigured) != 0 &&
+                styleOverride is null && extendedStyleOverride is null)
+            {
+                return clientRect;
+            }
+
             var style = styleOverride ?? GetStyle();
             var extendedStyle = extendedStyleOverride ?? GetExtendedStyle();
 

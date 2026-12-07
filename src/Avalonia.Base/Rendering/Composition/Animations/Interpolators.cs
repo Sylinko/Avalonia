@@ -77,14 +77,10 @@ namespace Avalonia.Rendering.Composition.Animations
     
     class ColorInterpolator : IInterpolator<Avalonia.Media.Color>
     {
-        static byte Lerp(float a, float b, float p) => (byte)Math.Clamp(float.Lerp(a, b, p), 0, 255);
-
-        public static Avalonia.Media.Color
-            LerpRGB(Avalonia.Media.Color to, Avalonia.Media.Color from, float progress) =>
-            new Avalonia.Media.Color(Lerp(to.A, @from.A, progress),
-                Lerp(to.R, @from.R, progress),
-                Lerp(to.G, @from.G, progress),
-                Lerp(to.B, @from.B, progress));
+        public static Avalonia.Media.Color LerpRGB(Avalonia.Media.Color from, Avalonia.Media.Color to, float progress)
+        {
+            return Animation.Animators.ColorAnimator.InterpolateCore(progress, from, to);
+        }
 
         public Avalonia.Media.Color Interpolate(Avalonia.Media.Color @from, Avalonia.Media.Color to, float progress)
             => LerpRGB(@from, to, progress);

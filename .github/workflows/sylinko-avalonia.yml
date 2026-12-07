@@ -1,0 +1,125 @@
+name: Build Sylinko Avalonia packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the reviewed three-package release and open one feed PR
+        type: boolean
+        default: false
+      reuse_existing_release:
+        description: Retry the feed PR from the existing release without rebuilding
+        type: boolean
+        default: false
+
+concurrency:
+  group: sylinko-avalonia-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    if: github.repository == 'Sylinko/Avalonia'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: release
+        shell: pwsh
+        env:
+          SHOULD_PUBLISH: ${{ inputs.publish }}
+          REUSE_EXISTING_RELEASE: ${{ inputs.reuse_existing_release }}
+        run: |
+          if ($env:REUSE_EXISTING_RELEASE -eq 'true' -and $env:SHOULD_PUBLISH -ne 'true') {
+            throw 'reuse_existing_release requires publish=true.'
+          }
+          [xml]$release = Get-Content build/SylinkoRelease.props -Raw
+          $version = $release.Project.PropertyGroup.SylinkoPackageVersion
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=nuget/avalonia-fork/$version" >> $env:GITHUB_OUTPUT
+
+  build:
+    needs: identity
+    if: ${{ !inputs.reuse_existing_release }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: Avalonia
+            runner: ubuntu-latest
+            script: ./scripts/sylinko/build-avalonia-package.ps1
+            directory: artifacts/sylinko-avalonia
+          - package: Avalonia.Win32
+            runner: windows-latest
+            script: ./scripts/sylinko/build-win32-package.ps1
+            directory: artifacts/sylinko-win32
+          - package: Avalonia.Native
+            runner: xcode-27
+            script: ./scripts/sylinko/build-native-package.sh
+            directory: artifacts/sylinko-native
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build and verify managed package
+        if: matrix.package != 'Avalonia.Native'
+        shell: pwsh
+        env:
+          BUILD_SCRIPT: ${{ matrix.script }}
+        run: '& $env:BUILD_SCRIPT'
+      - name: Build and verify native package
+        if: matrix.package == 'Avalonia.Native'
+        shell: bash
+        run: bash scripts/sylinko/build-native-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}-${{ needs.identity.outputs.version }}
+          path: ${{ matrix.directory }}/*${{ needs.identity.outputs.version }}*
+          if-no-files-found: error
+
+  publish:
+    needs: [identity, build]
+    if: ${{ always() && !cancelled() && needs.identity.result == 'success' && (needs.build.result == 'success' || (inputs.reuse_existing_release && needs.build.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.reuse_existing_release }}
+        with:
+          pattern: '*-${{ needs.identity.outputs.version }}'
+          path: artifacts/release
+          merge-multiple: true
+      - name: Load existing release for validation
+        if: ${{ inputs.reuse_existing_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.identity.outputs.tag }}
+        run: gh release download "$RELEASE_TAG" --dir artifacts/release --pattern '*.nupkg' --pattern '*.snupkg'
+      - name: Verify the complete release set
+        shell: pwsh
+        env:
+          REUSE_EXISTING_RELEASE: ${{ inputs.reuse_existing_release }}
+        run: |
+          $isReuse = $env:REUSE_EXISTING_RELEASE -eq 'true'
+          ./scripts/sylinko/verify-release.ps1 -ArtifactsDirectory artifacts/release -ForPublication -SkipProvenance:$isReuse
+      - name: Publish one release and propose one feed PR
+        if: ${{ inputs.publish }}
+        uses: Sylinko/nuget-feed@v1
+        with:
+          token: ${{ secrets.SYLINKO_NUGET_FEED_TOKEN }}
+          release-tag: ${{ needs.identity.outputs.tag }}
+          artifacts-directory: artifacts/release
+          reuse-existing-release: ${{ inputs.reuse_existing_release }}

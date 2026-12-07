@@ -1,4 +1,4 @@
-﻿@clr-namespace Avalonia.Win32.DComposition
+@clr-namespace Avalonia.Win32.DComposition
 @clr-access internal
 @clr-map FLOAT float
 @clr-map HSTRING IntPtr
@@ -65,7 +65,7 @@ interface IDCompositionDevice : IUnknown
     HRESULT CreateMatrixTransform3D([out] void** matrixTransform3D);
     HRESULT CreateTransform3DGroup(void* transforms3D, int elements, [out] void** transform3DGroup);
     HRESULT CreateEffectGroup([out] void** effectGroup);
-    HRESULT CreateRectangleClip([out] void** clip);
+    HRESULT CreateRectangleClip([out] IDCompositionRectangleClip** clip);
     HRESULT CreateAnimation([out] void** animation);
     HRESULT CheckDeviceState([out] BOOL* pfValid);
 }
@@ -93,7 +93,7 @@ interface IDCompositionDevice2 : IUnknown
     HRESULT CreateMatrixTransform3D([out] void** matrixTransform3D);
     HRESULT CreateTransform3DGroup(void* transforms3D, int elements, [out] void** transform3DGroup);
     HRESULT CreateEffectGroup([out] void** effectGroup);
-    HRESULT CreateRectangleClip([out] void** clip);
+    HRESULT CreateRectangleClip([out] IDCompositionRectangleClip** clip);
     HRESULT CreateAnimation([out] void** animation);
 }
 
@@ -161,4 +161,40 @@ interface IDCompositionVirtualSurface : IDCompositionSurface
 {
     HRESULT Resize(UINT width, UINT height);
     HRESULT Trim(/* RECT* */ void* rectangles, INT count);
+}
+
+// MSVC lays out each overloaded pair animation-first, like IDCompositionVisual above.
+// Do not copy the float-first declaration order from dcomp.h into the COM vtable.
+[uuid(64AC3703-9D3F-45ec-A109-7CAC0E7A13A7)]
+interface IDCompositionClip : IUnknown
+{
+}
+
+[uuid(9842AD7D-D9CF-4908-AED7-48B51DA5E7C2)]
+interface IDCompositionRectangleClip : IDCompositionClip
+{
+    HRESULT SetLeft_IDCompositionAnimation(void* animation);
+    HRESULT SetLeft(float value);
+    HRESULT SetTop_IDCompositionAnimation(void* animation);
+    HRESULT SetTop(float value);
+    HRESULT SetRight_IDCompositionAnimation(void* animation);
+    HRESULT SetRight(float value);
+    HRESULT SetBottom_IDCompositionAnimation(void* animation);
+    HRESULT SetBottom(float value);
+    HRESULT SetTopLeftRadiusX_IDCompositionAnimation(void* animation);
+    HRESULT SetTopLeftRadiusX(float value);
+    HRESULT SetTopLeftRadiusY_IDCompositionAnimation(void* animation);
+    HRESULT SetTopLeftRadiusY(float value);
+    HRESULT SetTopRightRadiusX_IDCompositionAnimation(void* animation);
+    HRESULT SetTopRightRadiusX(float value);
+    HRESULT SetTopRightRadiusY_IDCompositionAnimation(void* animation);
+    HRESULT SetTopRightRadiusY(float value);
+    HRESULT SetBottomLeftRadiusX_IDCompositionAnimation(void* animation);
+    HRESULT SetBottomLeftRadiusX(float value);
+    HRESULT SetBottomLeftRadiusY_IDCompositionAnimation(void* animation);
+    HRESULT SetBottomLeftRadiusY(float value);
+    HRESULT SetBottomRightRadiusX_IDCompositionAnimation(void* animation);
+    HRESULT SetBottomRightRadiusX(float value);
+    HRESULT SetBottomRightRadiusY_IDCompositionAnimation(void* animation);
+    HRESULT SetBottomRightRadiusY(float value);
 }

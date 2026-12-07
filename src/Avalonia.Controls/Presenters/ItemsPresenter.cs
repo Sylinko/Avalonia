@@ -140,7 +140,7 @@ namespace Avalonia.Controls.Presenters
                 return;
             }
 
-            // Try to execute synchronously when no layout pass is running and the collection isn't being changed.
+            // Try to execute synchronously when no layout pass or collection-change notification is running.
             if (!layoutManager.IsInLayoutPass &&
                 ItemsControl?.ItemsView.IsCollectionChanging != true &&
                 TryScrollIntoViewNow(index))
@@ -183,7 +183,9 @@ namespace Avalonia.Controls.Presenters
             if (index < 0)
                 return true;
 
-            if (Panel is not { IsMeasureValid: true, IsArrangeValid: true } || !IsEffectivelyVisible)
+            if (ItemsControl?.ItemsView.IsCollectionChanging == true ||
+                Panel is not { IsMeasureValid: true, IsArrangeValid: true } ||
+                !IsEffectivelyVisible)
                 return false;
 
             _pendingScrollIntoViewIndex = -1;

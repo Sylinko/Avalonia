@@ -29,6 +29,6 @@ namespace Avalonia.Win32
         
         public INativeControlHostImpl NativeControlHost => _nativeControlHost;
 
-        protected virtual bool ShouldTakeFocusOnClick => true;
+        protected virtual bool ShouldTakeFocusOnClick => CanTakeFocusOnClick;
     }
 }

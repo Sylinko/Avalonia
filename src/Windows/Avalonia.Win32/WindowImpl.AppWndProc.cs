@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -928,9 +928,18 @@ namespace Avalonia.Win32
                     }
                 case WindowsMessage.WM_IME_COMPOSITION:
                     {
-                        Imm32InputMethod.Current.HandleComposition(wParam, lParam, timestamp);
+                        // TranslateMessage can commit an IME result before WM_KEYUP clears
+                        // _ignoreWmChar. Remove consumed result flags so DefWindowProc cannot
+                        // synthesize a second WM_CHAR; preserve any remaining preedit flags.
+                        if (!Imm32InputMethod.Current.TryHandleComposition(wParam, lParam, timestamp))
+                            break;
 
-                        break;
+                        const GCS resultFlags = GCS.GCS_RESULTSTR | GCS.GCS_RESULTREADSTR |
+                            GCS.GCS_RESULTCLAUSE | GCS.GCS_RESULTREADCLAUSE;
+                        var remainingFlags = lParam & ~(nint)(int)resultFlags;
+                        return remainingFlags == 0 && lParam != 0
+                            ? IntPtr.Zero
+                            : DefWindowProc(hWnd, msg, wParam, remainingFlags);
                     }
                 case WindowsMessage.WM_IME_SELECT:
                     break;

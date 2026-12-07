@@ -1,22 +1,19 @@
-﻿// Original color interpolation code was written by Romain Guy and Francois Blavoet 
+// Original color interpolation code was written by Romain Guy and Francois Blavoet
 // and adopted from LottieSharp Project (https://github.com/ascora/LottieSharp).
 
 using System;
-using Avalonia.Reactive;
-using Avalonia.Logging;
 using Avalonia.Media;
 
 namespace Avalonia.Animation.Animators
 {
     /// <summary>
-    /// Animator that interpolates <see cref="Color"/> through 
-    /// gamma sRGB color space for better visual result.
+    /// Animator that interpolates <see cref="Color"/> in premultiplied linear sRGB.
     /// </summary>
     internal class ColorAnimator : Animator<Color>
     {
         /// <summary>
         /// Opto-electronic conversion function for the sRGB color space.
-        /// Takes a gamma-encoded sRGB value and converts it to a linear sRGB value.
+        /// Takes a linear sRGB value and converts it to a gamma-encoded sRGB value.
         /// </summary>
         private static double OECF_sRGB(double linear)
         {
@@ -26,7 +23,7 @@ namespace Avalonia.Animation.Animators
 
         /// <summary>
         /// Electro-optical conversion function for the sRGB color space.
-        /// Takes a linear sRGB value and converts it to a gamma-encoded sRGB value.
+        /// Takes a gamma-encoded sRGB value and converts it to a linear sRGB value.
         /// </summary>
         private static double EOCF_sRGB(double srgb)
         {
@@ -39,9 +36,17 @@ namespace Avalonia.Animation.Animators
             return InterpolateCore(progress, oldValue, newValue);
         }
 
+        private static byte ToByte(double value) => (byte)Math.Round(Math.Clamp(value, 0, 255));
+
         internal static Color InterpolateCore(double progress, Color oldValue, Color newValue)
         {
-            // normalize sRGB values.
+            // Preserve exact endpoint values, including hidden RGB in fully transparent colors.
+            if (progress == 0)
+                return oldValue;
+            if (progress == 1)
+                return newValue;
+
+            // Normalize sRGB values.
             var oldA = oldValue.A / 255d;
             var oldR = oldValue.R / 255d;
             var oldG = oldValue.G / 255d;
@@ -63,9 +68,14 @@ namespace Avalonia.Animation.Animators
 
             // compute the interpolated color in linear space
             var a = oldA + progress * (newA - oldA);
-            var r = oldR + progress * (newR - oldR);
-            var g = oldG + progress * (newG - oldG);
-            var b = oldB + progress * (newB - oldB);
+            if (a <= 0)
+                return default;
+
+            // Hidden RGB in transparent endpoints must not tint a fade. Interpolate
+            // premultiplied channels, then unpremultiply before encoding back to sRGB.
+            var r = (oldR * oldA + progress * (newR * newA - oldR * oldA)) / a;
+            var g = (oldG * oldA + progress * (newG * newA - oldG * oldA)) / a;
+            var b = (oldB * oldA + progress * (newB * newA - oldB * oldA)) / a;
 
             // convert back to sRGB in the [0..255] range
             a *= 255d;
@@ -73,7 +83,8 @@ namespace Avalonia.Animation.Animators
             g = OECF_sRGB(g) * 255d;
             b = OECF_sRGB(b) * 255d;
 
-            return new Color((byte)Math.Round(a), (byte)Math.Round(r), (byte)Math.Round(g), (byte)Math.Round(b));
+            // Easing functions may overshoot; saturate instead of wrapping byte channels.
+            return new Color(ToByte(a), ToByte(r), ToByte(g), ToByte(b));
         }
     }
 }
