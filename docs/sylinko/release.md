@@ -1,6 +1,6 @@
 # Build the three Sylinko Avalonia packages
 
-Use the .NET SDK pinned by `global.json`. The release identity in `build/SylinkoRelease.props` selects upstream **12.2.1** and package revision **12.2.1.1** for `Avalonia`, `Avalonia.Native`, and `Avalonia.Win32`. Assemblies retain upstream **12.2.1.0** and the upstream signing key. Increment the fourth package-version component for a new fork release; never replace published bytes.
+Use the .NET SDK pinned by `global.json`. The release identity in `build/SylinkoRelease.props` selects upstream **12.2.1** and package revision **12.2.1.999-sylinko.1** for `Avalonia`, `Avalonia.Native`, and `Avalonia.Win32`. Assemblies retain upstream **12.2.1.0** and the upstream signing key. Increment the `sylinko.N` revision for a new fork release; never replace published bytes.
 
 ## Local builds
 
@@ -24,11 +24,11 @@ The main package retains the official `Avalonia.Remote.Protocol` dependency. Nat
 
 ## One workflow, one release set
 
-`.github/workflows/sylinko-avalonia.yml` builds the main package on Linux, Win32 on Windows, and Native on macOS from the same commit. It validates package identity, framework assets, assembly versions, platform contracts, dependency sets, and provenance before publication. The default is build-only. `publish=true` uses `Sylinko/nuget-feed@v1` to create one `nuget/avalonia-fork/<version>` release and one feed PR. `reuse_existing_release=true` requires publication mode and validates the complete existing package set before retrying the PR without rebuilding.
+`.github/workflows/sylinko-avalonia.yml` builds the main package on Linux, Win32 on Windows, and Native on macOS from the same commit. It validates package identity, framework assets, assembly versions, platform contracts, dependency sets, and provenance before publication. The shared `Sylinko/nuget-feed/version@v1` action validates the explicit upstream-aligned identity before any builds. The default is build-only. For a version-only repack of already verified sources, `skip_tests=true` skips managed regression suites but retains package/provenance validation. `publish=true` uses `Sylinko/nuget-feed@v1` to create one `nuget/avalonia-fork/<version>` release and one feed PR. `reuse_existing_release=true` requires publication mode and validates the complete existing package set before retrying the PR without rebuilding.
 
 Register `bucket/avalonia.win32/package.yml` in the feed before the first Win32 publication, with the same original-ID exception as Avalonia and Native. Registration does not publish a version. Production versions must come from reviewed commits; local dirty builds are marked and rejected by the publication verification step.
 
-If the release assets already exist but the feed PR has not merged, retry with `publish=true` and `reuse_existing_release=true`. The current feed action can overwrite existing assets on a normal publication retry; do not rebuild and republish the same version. After the feed PR has merged, retry only the feed deployment if deployment failed. Changed package contents require a new fourth version component for all three packages.
+If the release assets already exist but the feed PR has not merged, retry with `publish=true` and `reuse_existing_release=true`. The current feed action can overwrite existing assets on a normal publication retry; do not rebuild and republish the same version. After the feed PR has merged, retry only the feed deployment if deployment failed. Changed package contents require a new `sylinko.N` revision for all three packages.
 
 ## Windows contracts
 

@@ -15,8 +15,8 @@ $identity = $release.Project.PropertyGroup
 $version = $identity.SylinkoPackageVersion
 $assemblyVersion = "$($identity.SylinkoUpstreamVersion).0"
 $upstreamVersion = ([xml](Get-Content (Join-Path $repoRoot 'build/SharedVersion.props') -Raw)).Project.PropertyGroup.Version
-if ($upstreamVersion -ne $identity.SylinkoUpstreamVersion -or $version -notmatch ('^' + [regex]::Escape($upstreamVersion) + '\.[1-9][0-9]*$')) {
-    throw 'Release identity must match the upstream baseline and have a nonzero fork revision.'
+if ($upstreamVersion -ne $identity.SylinkoUpstreamVersion -or $version -notmatch ('^' + [regex]::Escape($upstreamVersion) + '\.999-sylinko\.[1-9][0-9]*$')) {
+    throw 'Release identity must match the upstream baseline and use .999-sylinko.REVISION with a positive revision.'
 }
 Add-Type -AssemblyName System.Reflection.Metadata
 $sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
