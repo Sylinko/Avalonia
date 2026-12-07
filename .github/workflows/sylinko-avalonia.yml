@@ -7,6 +7,10 @@ on:
         description: Publish the reviewed three-package release and open one feed PR
         type: boolean
         default: false
+      skip_tests:
+        description: Skip previously verified managed regressions for a packaging-only release
+        type: boolean
+        default: false
       reuse_existing_release:
         description: Retry the feed PR from the existing release without rebuilding
         type: boolean
@@ -24,7 +28,7 @@ jobs:
     if: github.repository == 'Sylinko/Avalonia'
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.release.outputs.version }}
+      version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
@@ -41,6 +45,12 @@ jobs:
           $version = $release.Project.PropertyGroup.SylinkoPackageVersion
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=nuget/avalonia-fork/$version" >> $env:GITHUB_OUTPUT
+
+      - name: Validate package version
+        id: version
+        uses: Sylinko/nuget-feed/version@v1
+        with:
+          version: ${{ steps.release.outputs.version }}
 
   build:
     needs: identity
@@ -75,7 +85,8 @@ jobs:
         shell: pwsh
         env:
           BUILD_SCRIPT: ${{ matrix.script }}
-        run: '& $env:BUILD_SCRIPT'
+          SKIP_TESTS: ${{ inputs.skip_tests }}
+        run: '& $env:BUILD_SCRIPT -SkipTests:($env:SKIP_TESTS -eq ''true'')'
       - name: Build and verify native package
         if: matrix.package == 'Avalonia.Native'
         shell: bash
