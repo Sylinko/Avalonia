@@ -188,6 +188,8 @@ internal unsafe class CompositionSwapchainRenderTarget : IDirect3D11TextureRende
 
             using (texture)
             {
+                if (_host is WinRT.Composition.WinUiCompositedWindow window)
+                    window.UpdateCustomComposition(sceneInfo.Size, sceneInfo.Scaling);
                 var session = new Session(_swapChain, texture, transaction, size, sceneInfo.Scaling);
                 transaction = null;
                 return session;

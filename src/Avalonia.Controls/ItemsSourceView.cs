@@ -1,4 +1,4 @@
-﻿// This source file is adapted from the WinUI project.
+// This source file is adapted from the WinUI project.
 // (https://github.com/microsoft/microsoft-ui-xaml)
 //
 // Licensed to The Avalonia Project under MIT License, courtesy of The .NET Foundation.
@@ -237,7 +237,15 @@ namespace Avalonia.Controls
         void ICollectionChangedListener.PreChanged(INotifyCollectionChanged sender, NotifyCollectionChangedEventArgs e)
         {
             ++_collectionChangingCount;
-            _preCollectionChanged?.Invoke(this, e);
+            try
+            {
+                _preCollectionChanged?.Invoke(this, e);
+            }
+            catch
+            {
+                DecrementCollectionChangedDepth();
+                throw;
+            }
         }
 
         void ICollectionChangedListener.Changed(INotifyCollectionChanged sender, NotifyCollectionChangedEventArgs e)
@@ -252,6 +260,16 @@ namespace Avalonia.Controls
                 _postCollectionChanged?.Invoke(this, e);
             }
             finally
+            {
+                DecrementCollectionChangedDepth();
+            }
+        }
+
+        internal void CancelCollectionChanged() => DecrementCollectionChangedDepth();
+
+        private void DecrementCollectionChangedDepth()
+        {
+            if (_collectionChangingCount > 0)
             {
                 --_collectionChangingCount;
             }
@@ -272,7 +290,6 @@ namespace Avalonia.Controls
         private protected void RaiseCollectionChanged(NotifyCollectionChangedEventArgs e)
         {
             ++_collectionChangingCount;
-
             try
             {
                 _preCollectionChanged?.Invoke(this, e);
@@ -281,7 +298,7 @@ namespace Avalonia.Controls
             }
             finally
             {
-                --_collectionChangingCount;
+                DecrementCollectionChangedDepth();
             }
         }
 

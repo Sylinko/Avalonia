@@ -324,6 +324,169 @@ partial class Build : NukeBuild
                 Parameters.NugetRoot / $"Avalonia.{Parameters.Version}.snupkg");
         });
 
+    Target PackSylinkoAvalonia => _ => _
+        .Executes(() =>
+        {
+            var baseVersion = XDocument.Load(RootDirectory / "build" / "SharedVersion.props")
+                .Descendants()
+                .First(x => x.Name.LocalName == "Version")
+                .Value;
+            var packageVersion = GetSylinkoPackageVersion();
+            var assemblyVersion = $"{baseVersion}.0";
+            var outputDir = RootDirectory / "artifacts" / "sylinko-avalonia";
+
+            Parameters.NugetIntermediateRoot.CreateOrCleanDirectory();
+            outputDir.CreateOrCleanDirectory();
+
+            DotNetBuild(c => c
+                .SetProjectFile(RootDirectory / "src" / "tools" / "Avalonia.Designer.HostApp" / "Avalonia.Designer.HostApp.csproj")
+                .SetConfiguration("Release")
+                .SetVerbosity(DotNetVerbosity.minimal)
+                .AddProperty("PackageVersion", packageVersion)
+                .AddProperty("AssemblyVersion", assemblyVersion)
+                .AddProperty("RepositoryUrl", "https://github.com/Sylinko/Avalonia"));
+
+            string[] projects =
+            [
+                "src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj",
+                "src/Avalonia.Base/Avalonia.Base.csproj",
+                "src/Avalonia.Controls/Avalonia.Controls.csproj",
+                "src/Avalonia.DesignerSupport/Avalonia.DesignerSupport.csproj",
+                "src/Avalonia.OpenGL/Avalonia.OpenGL.csproj",
+                "src/Avalonia.Metal/Avalonia.Metal.csproj",
+                "src/Avalonia.Vulkan/Avalonia.Vulkan.csproj",
+                "src/Avalonia.Dialogs/Avalonia.Dialogs.csproj",
+                "src/Markup/Avalonia.Markup/Avalonia.Markup.csproj",
+                "src/Markup/Avalonia.Markup.Xaml/Avalonia.Markup.Xaml.csproj",
+                "src/Avalonia.MicroCom/Avalonia.MicroCom.csproj",
+                "src/Avalonia.Remote.Protocol/Avalonia.Remote.Protocol.csproj",
+                "src/tools/Avalonia.Generators/Avalonia.Generators.csproj",
+                "src/tools/Avalonia.Analyzers.CSharp/Avalonia.Analyzers.CSharp.csproj",
+                "src/tools/Avalonia.Analyzers.VisualBasic/Avalonia.Analyzers.VisualBasic.csproj",
+                "src/tools/Avalonia.Analyzers.CodeFixes.CSharp/Avalonia.Analyzers.CodeFixes.CSharp.csproj",
+                "packages/Avalonia/Avalonia.csproj",
+            ];
+
+            foreach (var relativeProject in projects)
+            {
+                DotNetPack(c => c
+                    .SetProject(RootDirectory / relativeProject)
+                    .SetConfiguration("Release")
+                    .SetVerbosity(DotNetVerbosity.minimal)
+                    .AddProperty("PackageVersion", packageVersion)
+                    .AddProperty("AssemblyVersion", assemblyVersion)
+                    .AddProperty("RepositoryUrl", "https://github.com/Sylinko/Avalonia"));
+            }
+
+            BuildTasksPatcher.PatchBuildTasksInPackage(
+                Parameters.NugetIntermediateRoot / $"Avalonia.Build.Tasks.{packageVersion}.nupkg",
+                IlRepackTool);
+
+            var config = Numerge.MergeConfiguration.LoadFile(RootDirectory / "nukebuild" / "numerge.json");
+            config.Packages.RemoveAll(p => !string.Equals(p.Id, "Avalonia", StringComparison.Ordinal));
+            if (!Numerge.NugetPackageMerger.Merge(
+                Parameters.NugetIntermediateRoot,
+                outputDir,
+                config,
+                new NumergeNukeLogger()))
+            {
+                throw new Exception("Sylinko Avalonia package merge failed");
+            }
+
+            RefAssemblyGenerator.GenerateRefAsmsInPackage(
+                outputDir / $"Avalonia.{packageVersion}.nupkg",
+                outputDir / $"Avalonia.{packageVersion}.snupkg");
+
+            if (!string.Equals(packageVersion, baseVersion, StringComparison.Ordinal))
+            {
+                PinRemoteProtocolDependencyVersion(outputDir / $"Avalonia.{packageVersion}.nupkg", packageVersion, baseVersion);
+                PinRemoteProtocolDependencyVersion(outputDir / $"Avalonia.{packageVersion}.snupkg", packageVersion, baseVersion);
+            }
+
+            foreach (var extraPackage in outputDir.GlobFiles("Avalonia.Remote.Protocol.*"))
+            {
+                extraPackage.DeleteFile();
+            }
+        });
+
+    string GetSylinkoPackageVersion()
+    {
+        var version = XDocument.Load(RootDirectory / "build" / "SylinkoRelease.props")
+            .Descendants().First(x => x.Name.LocalName == "SylinkoPackageVersion").Value;
+        if (!string.IsNullOrEmpty(ForceNugetVersion) && ForceNugetVersion != version)
+            throw new InvalidOperationException("Select the release version in build/SylinkoRelease.props.");
+        return version;
+    }
+
+    Target PackSylinkoWin32 => _ => _
+        .Executes(() =>
+        {
+            var packageVersion = GetSylinkoPackageVersion();
+            var baseVersion = XDocument.Load(RootDirectory / "build" / "SharedVersion.props")
+                .Descendants().First(x => x.Name.LocalName == "Version").Value;
+            var outputDir = RootDirectory / "artifacts" / "sylinko-win32";
+            Parameters.NugetIntermediateRoot.CreateOrCleanDirectory();
+            outputDir.CreateOrCleanDirectory();
+
+            foreach (var project in new[] { "Avalonia.Win32.Automation", "Avalonia.Win32" })
+            {
+                DotNetPack(c => c
+                    .SetProject(RootDirectory / "src" / "Windows" / project / $"{project}.csproj")
+                    .SetConfiguration("Release")
+                    .AddProperty("PackageVersion", packageVersion)
+                    .AddProperty("AssemblyVersion", $"{baseVersion}.0")
+                    .AddProperty("RepositoryUrl", "https://github.com/Sylinko/Avalonia"));
+            }
+
+            var config = Numerge.MergeConfiguration.LoadFile(RootDirectory / "nukebuild" / "numerge.json");
+            config.Packages.RemoveAll(p => p.Id != "Avalonia.Win32");
+            if (!Numerge.NugetPackageMerger.Merge(Parameters.NugetIntermediateRoot, outputDir,
+                    config, new NumergeNukeLogger()))
+                throw new InvalidOperationException("Sylinko Win32 package merge failed.");
+
+            RefAssemblyGenerator.GenerateRefAsmsInPackage(
+                outputDir / $"Avalonia.Win32.{packageVersion}.nupkg",
+                outputDir / $"Avalonia.Win32.{packageVersion}.snupkg");
+        });
+
+    static void PinRemoteProtocolDependencyVersion(AbsolutePath packagePath, string fromVersion, string toVersion)
+    {
+        using var archive = ZipFile.Open(packagePath, ZipArchiveMode.Update);
+        var entry = archive.GetEntry("Avalonia.nuspec")
+            ?? throw new InvalidOperationException($"Avalonia.nuspec missing from package '{packagePath}'.");
+
+        XDocument document;
+        using (var readStream = entry.Open())
+        {
+            document = XDocument.Load(readStream);
+        }
+
+        var ns = document.Root?.Name.Namespace ?? XNamespace.None;
+        var updated = false;
+        foreach (var dependency in document.Descendants(ns + "dependency"))
+        {
+            var idAttribute = dependency.Attribute("id");
+            var versionAttribute = dependency.Attribute("version");
+            if (idAttribute is not null &&
+                versionAttribute is not null &&
+                string.Equals(idAttribute.Value, "Avalonia.Remote.Protocol", StringComparison.Ordinal) &&
+                string.Equals(versionAttribute.Value, fromVersion, StringComparison.Ordinal))
+            {
+                versionAttribute.Value = toVersion;
+                updated = true;
+            }
+        }
+
+        if (!updated)
+        {
+            return;
+        }
+
+        using var writeStream = entry.Open();
+        writeStream.SetLength(0);
+        document.Save(writeStream);
+    }
+
     Target EmbedSbom => _ => _
         .DependsOn(CreateNugetPackages)
         .Executes(() =>

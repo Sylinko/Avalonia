@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Avalonia.Input;
@@ -287,14 +287,25 @@ namespace Avalonia.Win32.Input
         
         public string? GetCompositionString(GCS flag)
         {
-            if (!IsComposing)
+            if (!IsComposing && flag != GCS.GCS_RESULTSTR)
             {
                 return null;
             }
 
             var himc = ImmGetContext(Hwnd);
+            if (himc == IntPtr.Zero)
+            {
+                return null;
+            }
 
-            return ImmGetCompositionString(himc, flag);
+            try
+            {
+                return ImmGetCompositionString(himc, flag);
+            }
+            finally
+            {
+                ImmReleaseContext(Hwnd, himc);
+            }
         }
 
         private int? GetCompositionCursorPosition()
@@ -369,70 +380,65 @@ namespace Avalonia.Win32.Input
 
         public void HandleComposition(IntPtr wParam, IntPtr lParam, uint timestamp)
         {
+            TryHandleComposition(wParam, lParam, timestamp);
+        }
+
+        /// <summary>
+        /// Returns whether result flags were consumed and must not reach DefWindowProc.
+        /// </summary>
+        internal bool TryHandleComposition(IntPtr wParam, IntPtr lParam, uint timestamp)
+        {
+            var flags = (GCS)unchecked((int)lParam.ToInt64());
             if (_ignoreComposition)
             {
+                // Reset() forces CPS_COMPLETE to clear active IME state and sets _ignoreComposition
+                // (along with _ignoreWmChar) so the resulting commit is discarded. Suppressing
+                // GCS_RESULT* before DefWindowProc prevents fallback WM_CHAR generation, so clear
+                // _ignoreWmChar as well to avoid swallowing unrelated subsequent character input.
                 _ignoreComposition = false;
-
-                return;
+                _parent?._ignoreWmChar = false;
+                return (flags & GCS.GCS_RESULTSTR) != 0;
             }
 
-            var flags = (GCS)ToInt32(lParam);
-            var resultChanged = (flags & GCS.GCS_RESULTSTR) != 0;
-            
             if (flags == 0)
             {
-                CompositionChanged("", null);
+                CompositionChanged(string.Empty, null);
             }
 
-            if (resultChanged)
+            var hasResultChanged = (flags & GCS.GCS_RESULTSTR) != 0;
+            var hasConsumedResult = false;
+            if (hasResultChanged)
             {
                 var resultString = GetCompositionString(GCS.GCS_RESULTSTR);
 
                 Composition = null;
                 _compositionCursorPosition = null;
 
-                if (IsActive)
+                if (IsActive && Client is { } client)
                 {
-                    Client.SetPreeditText(null, null);
+                    client.SetPreeditText(null, null);
                 }
 
-                if (_parent != null && !string.IsNullOrEmpty(resultString))
+                if (_parent is { Input: { } input } parent && !string.IsNullOrEmpty(resultString))
                 {
-                    var e = new RawTextInputEventArgs(WindowsKeyboardDevice.Instance, timestamp, _parent.Owner, resultString);
-
-                    if (_parent.Input != null)
-                    {
-                        _parent.Input(e);
-
-                        _parent._ignoreWmChar = true;
-                    }
+                    input(new RawTextInputEventArgs(WindowsKeyboardDevice.Instance, timestamp, parent.Owner, resultString));
+                    hasConsumedResult = true;
                 }
             }
 
-            var compositionChanged = (flags & GCS.GCS_COMPSTR) != 0;
-            var cursorPositionChanged = (flags & GCS.GCS_CURSORPOS) != 0;
-
-            if (compositionChanged || (cursorPositionChanged && !resultChanged))
+            var hasCompositionChanged = (flags & GCS.GCS_COMPSTR) != 0;
+            var hasCursorPositionChanged = (flags & GCS.GCS_CURSORPOS) != 0;
+            if (!hasCompositionChanged && (!hasCursorPositionChanged || hasResultChanged))
             {
-                var compositionString = compositionChanged
-                    ? GetCompositionString(GCS.GCS_COMPSTR)
-                    : Composition;
-
-                var cursorPosition = cursorPositionChanged
-                    ? GetCompositionCursorPosition()
-                    : _compositionCursorPosition;
-
-                CompositionChanged(compositionString, cursorPosition);
+                return hasConsumedResult;
             }
+
+            var compositionString = hasCompositionChanged ? GetCompositionString(GCS.GCS_COMPSTR) : Composition;
+            var cursorPosition = hasCursorPositionChanged ? GetCompositionCursorPosition() : _compositionCursorPosition;
+            CompositionChanged(compositionString, cursorPosition);
+            return hasConsumedResult;
         }
 
-        private static int ToInt32(IntPtr ptr)
-        {
-            if (IntPtr.Size == 4)
-                return ptr.ToInt32();
-
-            return (int)(ptr.ToInt64() & 0xffffffff);
-        }
 
         private void KeyPress(Key key, PhysicalKey physicalKey)
         {
