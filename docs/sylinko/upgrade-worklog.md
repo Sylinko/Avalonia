@@ -1,4 +1,21 @@
-# Avalonia 12.2.1 local migration
+# Avalonia 12.2.2 local migration
+
+- Work is based on upstream tag `12.2.2` (`544998eebf83ef4682b3201b40118a5554f9a69d`) on branch `sylinko/12.2.2`; the original `sylinko/12.2.1` branch is retained. This session did not push or publish; the maintainer pushes the reviewed branch for the unified workflow.
+- Cherry-picked the 3 fork commits (`f82550b9cd..c5363164b8`). Only two macOS native files conflicted:
+  - `native/Avalonia.Native/src/OSX/WindowImpl.mm`: retained panel `NSWindowCollectionBehaviorFullScreenAuxiliary` handling while delegating standard full-screen collection behavior to upstream `UpdateFullScreenCollectionBehavior()`.
+  - `native/Avalonia.Native/src/OSX/main.mm`: kept upstream `os_unfair_lock _dispatcherLock` / `UnfairLockGuard` along with the fork `AvaloniaNative` class inheritance (`MicroComImpl<IAvaloniaNativeFactory>`, `MicroComImpl<IAvnPanelFactory>`).
+- macOS native compilation and desktop acceptance were NOT validated in this Windows session (requires a macOS host).
+- Everywhere validation uses local `12.2.2.999-sylinko.1` main and Win32 packages with a temporary official `Avalonia.Native` `12.2.2` override until Mac packaging is available.
+- Custom-frame Win32 resize fix: `ClientRectToWindowRect` retains standard extended-frame metrics, `ExtendClientArea` keeps `DWMNCRP_DISABLED` when custom corner radius is configured, and `HitTestNCA` excludes work-area resize bands for arranged windows without non-client insets.
+
+## Local evidence
+
+- Main (`Avalonia.12.2.2.999-sylinko.1`) and Win32 (`Avalonia.Win32.12.2.2.999-sylinko.1`) `nupkg`/`snupkg` builds and package checks passed.
+- Color regressions (`PremultipliedColorTests`): 11/11 passed; collectible regressions (`Avalonia.CollectibleTests`): 13/13 passed; Win32 contracts (`CustomWindowFeatureTests`): 5/5 passed (including the custom-frame `ClientRectToWindowRect` regression).
+- `Everywhere.Windows` Release build passed against the final local `12.2.2.999-sylinko.1` main/Win32 packages (`packages-2`) and official `Avalonia.Native` `12.2.2`; `Everywhere.Windows.Tests`: 24/24 passed.
+- `Everywhere.Core.Tests` (Headless; does not reference `Avalonia.Win32`) had 13 failures in the full run (1330 passed, 2 skipped): the same 10 pre-existing/environment failures (2 stale UI expectations in `ChatInputTests` / `ChatMarkdownPresentationTests` confirmed failing identically on `12.2.1`, 6 cloud OAuth configuration/timeout failures, `GenerationApprovalTests` missing builder, `ModDevHostTests` unbuilt/unpacked precondition) plus 3 order/GC-dependent tests (`PendingInputs_WhenRestarted_RestoresPausedQueueAndPreservesLegacyThreeElementSnapshot`, `BackgroundLanguageChange_NotifiesDynamicBindingsOnUiThread`, `JsonLocaleKey_BackgroundLanguageChange_NotifiesOnUiThread`) that passed 3/3 in isolation.
+
+## Previous: Avalonia 12.2.1 local migration
 
 - Work is based on upstream tag 12.2.1 on codex/avalonia-12.2.1; the original sylinko/12.2.0 branch is retained. No publication or push is authorized.
 - Reapplied the existing fork diff. Upstream introduced the same collection-notification state as the fork: retain upstream IsCollectionChanging and one counter, plus the fork exception-unwind handling and deferred-scroll guard. Conflicts were limited to ItemsSourceView and ItemsPresenter.

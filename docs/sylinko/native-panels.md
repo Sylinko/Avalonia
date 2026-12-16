@@ -1,6 +1,6 @@
 # Sylinko Avalonia.Native panel support
 
-This patch series is based on upstream tag `12.2.1`, commit `f82550b9cd828c89a362de308cf57e433b6f147f`.
+This patch series is based on upstream tag `12.2.2`, commit `544998eebf83ef4682b3201b40118a5554f9a69d`.
 This part of the fork is distributed in `Avalonia.Native`. The standalone pack marks its source-project reference to Avalonia.Dialogs private: that assembly is already distributed by the official Avalonia package. The script checks that the resulting nuspec depends only on Avalonia, matching the official Native package. Its managed assemblies and universal native library must be distributed together.
 
 ## Public API and lifetime
@@ -38,9 +38,9 @@ A non-activating panel can become key without invoking application activation. `
 scripts/sylinko/build-native-package.sh
 ```
 
-The script generates the native header through the existing IDL project, performs an incremental universal Xcode build, and packs only `Avalonia.Native` with its net8.0/net10.0 assemblies and matching arm64/x86_64 dylib. It checks package identity, frameworks and architectures and writes a provenance sidecar. Package version is **12.2.1.1**; managed assembly versions remain **12.2.1.0**. It depends on the matching fork revision of `Avalonia`.
+The script generates the native header through the existing IDL project, performs an incremental universal Xcode build, and packs only `Avalonia.Native` with its net8.0/net10.0 assemblies and matching arm64/x86_64 dylib. It checks package identity, frameworks and architectures and writes a provenance sidecar. Package version is **12.2.2.999-sylinko.1**; managed assembly versions remain **12.2.2.0**. It depends on the matching fork revision of `Avalonia`.
 
-The native deployment baseline is macOS 12.0, matching upstream 12.2.1 and the release workflow. Everywhere itself requires macOS 14.0 because of its .NET 11 macOS SDK; the Native package keeps the broader upstream baseline.
+The native deployment baseline is macOS 12.0, matching upstream 12.2.2 and the release workflow. Everywhere itself requires macOS 14.0 because of its .NET 11 macOS SDK; the Native package keeps the broader upstream baseline.
 
 Build the fork with the repository-pinned .NET 11 SDK (`11.0.100`). Keep the upstream net8.0/net10.0 package assets: they remain consumable by .NET 11 applications, and matching the official Avalonia framework assets avoids an unnecessary fork of the wider build graph.
 

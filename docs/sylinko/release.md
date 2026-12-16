@@ -1,6 +1,6 @@
 # Build the three Sylinko Avalonia packages
 
-Use the .NET SDK pinned by `global.json`. The release identity in `build/SylinkoRelease.props` selects upstream **12.2.1** and package revision **12.2.1.999-sylinko.1** for `Avalonia`, `Avalonia.Native`, and `Avalonia.Win32`. Assemblies retain upstream **12.2.1.0** and the upstream signing key. Increment the `sylinko.N` revision for a new fork release; never replace published bytes.
+Use the .NET SDK pinned by `global.json`. The release identity in `build/SylinkoRelease.props` selects upstream **12.2.2** and package revision **12.2.2.999-sylinko.1** for `Avalonia`, `Avalonia.Native`, and `Avalonia.Win32`. Assemblies retain upstream **12.2.2.0** and the upstream signing key. Increment the `sylinko.N` revision for a new fork release; never replace published bytes.
 
 ## Local builds
 

@@ -1,9 +1,9 @@
 <Project>
   <!-- One release identity for the three compatibility packages. Never overwrite a published revision. -->
   <PropertyGroup>
-    <SylinkoUpstreamVersion>12.2.1</SylinkoUpstreamVersion>
-    <SylinkoUpstreamCommit>f82550b9cd828c89a362de308cf57e433b6f147f</SylinkoUpstreamCommit>
-    <SylinkoPackageVersion>12.2.1.999-sylinko.1</SylinkoPackageVersion>
+    <SylinkoUpstreamVersion>12.2.2</SylinkoUpstreamVersion>
+    <SylinkoUpstreamCommit>544998eebf83ef4682b3201b40118a5554f9a69d</SylinkoUpstreamCommit>
+    <SylinkoPackageVersion>12.2.2.999-sylinko.1</SylinkoPackageVersion>
     <SylinkoMacOSDeploymentTarget>12.0</SylinkoMacOSDeploymentTarget>
   </PropertyGroup>
 </Project>

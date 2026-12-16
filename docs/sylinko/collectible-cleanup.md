@@ -1,6 +1,6 @@
 # Sylinko Avalonia collectible unload & control retention fork
 
-This patch series lives on top of upstream tag `12.2.1` (`f82550b9cd828c89a362de308cf57e433b6f147f`) alongside the macOS `Avalonia.Native` panel work ([native-panels.md](native-panels.md)). It replaces only the merged `Avalonia` main NuGet package (`Avalonia.Base`, `Avalonia.Controls`, etc.), preserving upstream `PackageId = Avalonia`, `AssemblyVersion = 12.2.1.0`, and the official strong-name key (`c8d484a7012f9a8b`).
+This patch series lives on top of upstream tag `12.2.2` (`544998eebf83ef4682b3201b40118a5554f9a69d`) alongside the macOS `Avalonia.Native` panel work ([native-panels.md](native-panels.md)). It replaces only the merged `Avalonia` main NuGet package (`Avalonia.Base`, `Avalonia.Controls`, etc.), preserving upstream `PackageId = Avalonia`, `AssemblyVersion = 12.2.2.0`, and the official strong-name key (`c8d484a7012f9a8b`).
 
 ## Public contract (`Avalonia.CollectibleAssemblyCleanup`)
 
@@ -83,4 +83,4 @@ Standalone files live under `src/Avalonia.Base/Collectible/` and `src/Avalonia.C
 
 ## Package version and publication
 
-The merged main package uses the shared fork revision (currently `12.2.1.1`), while assembly versions remain `12.2.1.0`. `Avalonia.Remote.Protocol` stays on the official `12.2.1` dependency. See [release.md](release.md) for the three-package workflow and local verification commands.
+The merged main package uses the shared fork revision (`12.2.2.999-sylinko.1`), while assembly versions remain `12.2.2.0`. `Avalonia.Remote.Protocol` stays on the official `12.2.2` dependency. See [release.md](release.md) for the three-package workflow and local verification commands.
