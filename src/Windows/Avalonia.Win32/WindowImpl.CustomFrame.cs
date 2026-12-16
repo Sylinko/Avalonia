@@ -10,6 +10,11 @@ internal partial class WindowImpl : IWindowCompositionFeature
 {
     public bool IsCustomCornerRadiusSupported => _glSurface is WinUiCompositedWindowSurface;
 
+    /// <summary>
+    /// Gets whether the window currently uses an application-managed custom frame.
+    /// </summary>
+    private bool HasCustomFrame => Volatile.Read(ref _customCornerRadiusConfigured) != 0;
+
     private long _customCornerRadiusBits;
     private int _customCornerRadiusConfigured;
     private int _customCornerRadiusSuppressed;

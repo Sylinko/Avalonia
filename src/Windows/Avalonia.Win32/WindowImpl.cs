@@ -1285,7 +1285,9 @@ namespace Avalonia.Win32
                 DwmExtendFrameIntoClientArea(_hwnd, ref margins);
 
                 // Make sure that Windows still paints the non-client area so we get native borders and shadows.
-                SetNCRenderingPolicy(DwmNCRenderingPolicy.DWMNCRP_ENABLED);
+                // A custom frame paints its own corners, border, and shadow; DWM non-client rendering
+                // would draw an unclipped square frame and shadow behind the corner clip.
+                SetNCRenderingPolicy(HasCustomFrame ? DwmNCRenderingPolicy.DWMNCRP_DISABLED : DwmNCRenderingPolicy.DWMNCRP_ENABLED);
             }
             else
             {
@@ -1595,14 +1597,6 @@ namespace Avalonia.Win32
 
         private RECT ClientRectToWindowRect(RECT clientRect, WindowStyles? styleOverride = null, WindowStyles? extendedStyleOverride = null)
         {
-            // A custom frame makes the restored window rectangle the client area.
-            // Keep explicit style conversions used by Resize's top correction intact.
-            if (System.Threading.Volatile.Read(ref _customCornerRadiusConfigured) != 0 &&
-                styleOverride is null && extendedStyleOverride is null)
-            {
-                return clientRect;
-            }
-
             var style = styleOverride ?? GetStyle();
             var extendedStyle = extendedStyleOverride ?? GetExtendedStyle();
 

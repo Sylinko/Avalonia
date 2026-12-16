@@ -4,12 +4,16 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
+using Windows.Win32;
+using Windows.Win32.Graphics.Gdi;
 using static Avalonia.Win32.Interop.UnmanagedMethods;
 
 namespace Avalonia.Win32
 {
     internal partial class WindowImpl
     {
+        private static bool s_isWindowArrangedUnavailable;
+
         private HitTestValues HitTestNCA(IntPtr hWnd, IntPtr wParam, IntPtr lParam)
         {
             // Get the point coordinates for the hit test (screen space).
@@ -34,6 +38,7 @@ namespace Avalonia.Win32
 
                     borderThickness.left *= -1;
                     borderThickness.top *= -1;
+                    ExcludeArrangedWorkAreaEdges(hWnd, rcWindow, ref borderThickness);
                 }
             }
 
@@ -376,5 +381,72 @@ namespace Avalonia.Win32
 
         private static IntPtr MakeLParam(PixelPoint point)
             => unchecked(((point.Y & 0xffff) << 16) | (point.X & 0xffff));
+
+        private static bool IsWindowArrangedSafe(IntPtr hWnd)
+        {
+            if (s_isWindowArrangedUnavailable)
+            {
+                return false;
+            }
+
+            try
+            {
+                return IsWindowArranged(hWnd);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                s_isWindowArrangedUnavailable = true;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Removes resize bands that overlap client content on arranged work-area edges.
+        /// </summary>
+        /// <remarks>
+        /// A custom frame can remove the outer resize border while arranged, so the client reaches
+        /// the window edge. Native snapped windows cannot be resized from work-area edges either; keeping
+        /// those bands only steals input from edge content such as a scrollbar. Edges with a non-client
+        /// inset keep their outer resize border.
+        /// </remarks>
+        private static unsafe void ExcludeArrangedWorkAreaEdges(IntPtr hWnd, RECT rcWindow, ref RECT borderThickness)
+        {
+            if (!IsWindowArrangedSafe(hWnd))
+            {
+                return;
+            }
+
+            var monitor = MonitorFromWindow(hWnd, MONITOR.MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var info = MONITORINFOEX.Create();
+            if (!PInvoke.GetMonitorInfo(new HMONITOR(monitor), (MONITORINFO*)&info))
+            {
+                return;
+            }
+
+            GetClientRect(hWnd, out var rcClient);
+            var origin = new POINT();
+            ClientToScreen(hWnd, ref origin);
+            var workArea = info.Base.rcWork;
+
+            if (origin.X == rcWindow.left && rcWindow.left <= workArea.left)
+            {
+                borderThickness.left = 0;
+            }
+
+            if (origin.X + rcClient.right == rcWindow.right && rcWindow.right >= workArea.right)
+            {
+                borderThickness.right = 0;
+            }
+
+            if (origin.Y + rcClient.bottom == rcWindow.bottom && rcWindow.bottom >= workArea.bottom)
+            {
+                borderThickness.bottom = 0;
+            }
+        }
     }
 }

@@ -99,6 +99,32 @@ public class CustomWindowFeatureTests : IDisposable
         device.Commit();
     }
 
+    [Fact]
+    public void ClientRectToWindowRect_WhenCustomCornerRadiusConfigured_IncludesStandardFrame()
+    {
+        // Custom-frame windows keep the native resize border outside the client;
+        // returning the client rect shrinks the client on every Resize/SizeToContent pass.
+        var platform = Assert.IsType<WindowImpl>(_window.PlatformImpl);
+        var feature = Assert.IsAssignableFrom<IWindowCompositionFeature>(platform);
+        var method = typeof(WindowImpl).GetMethod(
+            "ClientRectToWindowRect",
+            BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.NotNull(method);
+
+        var clientRect = new RECT { left = 0, top = 0, right = 640, bottom = 480 };
+        var args = new object?[] { clientRect, null, null };
+        var standardWindowRect = Assert.IsType<RECT>(method.Invoke(platform, args));
+
+        feature.SetCornerRadius(12);
+        var customFrameWindowRect = Assert.IsType<RECT>(method.Invoke(platform, args));
+
+        Assert.Equal(standardWindowRect.left, customFrameWindowRect.left);
+        Assert.Equal(standardWindowRect.top, customFrameWindowRect.top);
+        Assert.Equal(standardWindowRect.right, customFrameWindowRect.right);
+        Assert.Equal(standardWindowRect.bottom, customFrameWindowRect.bottom);
+        Assert.NotEqual(clientRect.Width, customFrameWindowRect.Width);
+    }
+
     public void Dispose() => _window.Close();
 
     private sealed class InputMethod : ITextInputMethodImpl

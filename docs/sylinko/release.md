@@ -38,6 +38,8 @@ Custom rendering, clip updates, and renderer unregistration use the existing com
 
 The migrated IMM32 fix suppresses consumed result flags before DefWindowProc, preventing duplicate text on Shift/keyup commits while preserving preedit flags. The DirectComposition clip uses the existing MicroCom generator and native COM overload slot order; no new NuGet dependency is required.
 
+A configured custom corner radius keeps standard extended-frame metrics (restored windows keep left, right, and bottom resize borders outside the client area, and `ClientRectToWindowRect` no longer returns the unmodified client rectangle). `ExtendClientArea` selects `DWMNCRP_DISABLED` when a custom frame is active, and arranged windows drop hit-test resize bands on work-area edges that have no non-client inset. Arranged-state `WM_NCCALCSIZE` and UxTheme policy remain application-owned.
+
 ## Premultiplied color interpolation
 
 Color/brush transitions, color/solid-brush keyframes, and RGB Composition interpolation share linear-sRGB premultiplied-alpha interpolation. Transparent hidden RGB no longer tints fades. Exact endpoints retain their original value; an interior zero-alpha result is transparent black. Easing overshoot saturates channels instead of wrapping byte values.
