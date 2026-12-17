@@ -186,14 +186,13 @@ bool WindowImpl::UndecoratedIsMaximized() {
 }
 
 bool WindowImpl::IsZoomed() {
-    return _decorations == SystemDecorationsFull ? [Window isZoomed] : UndecoratedIsMaximized();
+    return _decorations != SystemDecorationsNone ? [Window isZoomed] : UndecoratedIsMaximized();
 }
 
 void WindowImpl::DoZoom() {
     if (_decorations == SystemDecorationsNone ||
-        _decorations == SystemDecorationsBorderOnly ||
-        _canResize == false ||
-        _canMaximize == false) {
+        !_canResize ||
+        !CanZoom()) {
         [Window setFrame:[Window screen].visibleFrame display:true];
     } else {
         [Window performZoom:Window];
@@ -283,7 +282,7 @@ HRESULT WindowImpl::SetDecorations(SystemDecorations value) {
                 [Window setTitlebarAppearsTransparent:YES];
 
                 if (currentWindowState == Maximized) {
-                    if (!UndecoratedIsMaximized()) {
+                    if (!IsZoomed()) {
                         DoZoom();
                     }
                 }
@@ -534,7 +533,7 @@ HRESULT WindowImpl::SetWindowState(AvnWindowState state, bool shouldResize) {
                         }
 
                         if (IsZoomed()) {
-                            if (_decorations == SystemDecorationsFull) {
+                            if (_decorations != SystemDecorationsNone && _canResize && CanZoom()) {
                                 DoZoom();
                             } else {
                                 [Window setFrame:_preZoomSize display:true];
